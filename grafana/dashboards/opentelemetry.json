@@ -1,0 +1,53 @@
+{
+  "dashboard": {
+    "id": null,
+    "title": "OpenTelemetry Overview",
+    "tags": ["opentelemetry", "traces"],
+    "style": "dark",
+    "timezone": "browser",
+    "panels": [
+      {
+        "id": 1,
+        "title": "Trace Volume",
+        "type": "timeseries",
+        "targets": [
+          {
+            "expr": "rate(traces_received_total[5m])",
+            "refId": "A",
+            "legendFormat": "Traces/sec"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+      },
+      {
+        "id": 2,
+        "title": "Service Map",
+        "type": "nodeGraph",
+        "targets": [
+          {
+            "expr": "sum(rate(traces_service_graph_request_total[5m])) by (client, server)",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+      },
+      {
+        "id": 3,
+        "title": "Top Services by Request Rate",
+        "type": "bargauge",
+        "targets": [
+          {
+            "expr": "topk(10, sum(rate(http_requests_total[5m])) by (service_name))",
+            "refId": "A"
+          }
+        ],
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8}
+      }
+    ],
+    "time": {
+      "from": "now-1h",
+      "to": "now"
+    },
+    "refresh": "5s"
+  }
+}

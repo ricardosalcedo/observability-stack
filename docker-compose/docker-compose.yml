@@ -1,0 +1,136 @@
+version: '3.8'
+
+services:
+  # Grafana - Visualization
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ../grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ../grafana/datasources:/etc/grafana/provisioning/datasources
+    networks:
+      - observability
+
+  # Prometheus - Metrics
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=1d'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    volumes:
+      - ../prometheus/config:/etc/prometheus
+      - prometheus-data:/prometheus
+    networks:
+      - observability
+
+  # Loki - Logs
+  loki:
+    image: grafana/loki:2.9.0
+    container_name: loki
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ../loki/config:/etc/loki
+      - loki-data:/loki
+    networks:
+      - observability
+
+  # Tempo - Traces
+  tempo:
+    image: grafana/tempo:2.2.0
+    container_name: tempo
+    ports:
+      - "3200:3200"
+      - "4317:4317"
+      - "4318:4318"
+    command: [ "-config.file=/etc/tempo.yaml" ]
+    volumes:
+      - ../tempo/config/tempo.yaml:/etc/tempo.yaml
+      - tempo-data:/tmp/tempo
+    networks:
+      - observability
+
+  # OpenTelemetry Collector
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.88.0
+    container_name: otel-collector
+    ports:
+      - "4317:4317"   # OTLP gRPC receiver
+      - "4318:4318"   # OTLP HTTP receiver
+      - "8889:8889"   # Prometheus metrics
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ../opentelemetry/collector/otel-collector-config.yaml:/etc/otel-collector-config.yaml
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+    networks:
+      - observability
+
+  # AlertManager
+  alertmanager:
+    image: prom/alertmanager:v0.26.0
+    container_name: alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ../alertmanager/config:/etc/alertmanager
+      - alertmanager-data:/alertmanager
+    networks:
+      - observability
+
+  # Sample Node.js Application
+  sample-app:
+    build:
+      context: ../examples/sample-app
+      dockerfile: Dockerfile
+    container_name: sample-app
+    ports:
+      - "3001:3000"
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+      - OTEL_SERVICE_NAME=sample-nodejs-app
+      - OTEL_RESOURCE_ATTRIBUTES=service.version=1.0.0
+    depends_on:
+      - otel-collector
+    networks:
+      - observability
+
+  # Load Generator
+  load-generator:
+    build:
+      context: ../examples/load-generator
+      dockerfile: Dockerfile
+    container_name: load-generator
+    environment:
+      - TARGET_URL=http://sample-app:3000
+    depends_on:
+      - sample-app
+    networks:
+      - observability
+
+volumes:
+  grafana-data:
+  prometheus-data:
+  loki-data:
+  tempo-data:
+  alertmanager-data:
+
+networks:
+  observability:
+    driver: bridge

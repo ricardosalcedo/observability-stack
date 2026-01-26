@@ -1,0 +1,9 @@
+{
+  "name": "load-generator",
+  "version": "1.0.0",
+  "description": "Simple load generator for testing",
+  "main": "load-generator.js",
+  "scripts": {
+    "start": "node load-generator.js"
+  }
+}
