@@ -17,9 +17,9 @@ jobs:
         with:
           node-version: '18'
       
-      - name: Install dependencies
+      - name: Install dependencies (including devDependencies)
         working-directory: examples/sample-app
-        run: npm install
+        run: npm install --include=dev
       
       - name: Run tests
         working-directory: examples/sample-app
