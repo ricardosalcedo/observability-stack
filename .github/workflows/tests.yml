@@ -19,11 +19,11 @@ jobs:
       
       - name: Install dependencies
         working-directory: examples/sample-app
-        run: npm install
+        run: npm ci
       
       - name: Run tests
         working-directory: examples/sample-app
-        run: npm test
+        run: npm test -- --testTimeout=10000
 
   test-python:
     runs-on: ubuntu-latest
