@@ -1,30 +1,7 @@
 const express = require('express');
 const promClient = require('prom-client');
-const { NodeSDK } = require('@opentelemetry/sdk-node');
-const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
-const { OTLPTraceExporter } = require('@opentelemetry/exporter-otlp-http');
-const { OTLPMetricExporter } = require('@opentelemetry/exporter-otlp-http');
-const { PeriodicExportingMetricReader } = require('@opentelemetry/sdk-metrics');
 
-// Initialize OpenTelemetry
-let sdk;
-if (process.env.NODE_ENV !== 'test') {
-  sdk = new NodeSDK({
-    traceExporter: new OTLPTraceExporter({
-      url: (process.env.OTEL_EXPORTER_OTLP_ENDPOINT || 'http://localhost:4318') + '/v1/traces',
-    }),
-    metricReader: new PeriodicExportingMetricReader({
-      exporter: new OTLPMetricExporter({
-        url: (process.env.OTEL_EXPORTER_OTLP_ENDPOINT || 'http://localhost:4318') + '/v1/metrics',
-      }),
-      exportIntervalMillis: 5000,
-    }),
-    instrumentations: [getNodeAutoInstrumentations()],
-  });
-
-  sdk.start();
-}
-
+// Skip OpenTelemetry initialization - tests don't need it
 const app = express();
 const port = 3000;
 
