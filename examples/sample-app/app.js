@@ -68,9 +68,10 @@ app.get('/error', (req, res) => {
   }
 });
 
-app.get('/metrics', (req, res) => {
+app.get('/metrics', async (req, res) => {
   res.set('Content-Type', register.contentType);
-  res.end(register.metrics());
+  const metrics = await register.metrics();
+  res.end(metrics);
 });
 
 let server;

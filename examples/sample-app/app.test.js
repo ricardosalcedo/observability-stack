@@ -101,9 +101,9 @@ describe('Node.js Sample App', () => {
       const res = await request(app).get('/slow');
       
       expect(res.statusCode).toBe(200);
-      const delay = res.body.delay;
-      expect(delay).toBeGreaterThanOrEqual(0.5);
-      expect(delay).toBeLessThanOrEqual(2.5);
+      const delay = res.body.delay; // in milliseconds
+      expect(delay).toBeGreaterThanOrEqual(500);
+      expect(delay).toBeLessThanOrEqual(2500);
     });
 
     it('should take longer than non-slow endpoints', async () => {
