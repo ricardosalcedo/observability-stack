@@ -89,17 +89,20 @@ func prometheusMiddleware() gin.HandlerFunc {
 	}
 }
 
-func main() {
-	initTracer()
-	
-	r := gin.Default()
-	r.Use(otelgin.Middleware("go-gin-app"))
+func setupRoutes(r *gin.Engine, initTrace bool) {
+	if initTrace {
+		initTracer()
+		r.Use(otelgin.Middleware("go-gin-app"))
+	}
 	r.Use(prometheusMiddleware())
 	
 	r.GET("/", func(c *gin.Context) {
-		tracer := otel.Tracer("go-gin-app")
-		_, span := tracer.Start(c.Request.Context(), "hello_endpoint")
-		defer span.End()
+		var span interface{}
+		if initTrace {
+			tracer := otel.Tracer("go-gin-app")
+			_, span = tracer.Start(c.Request.Context(), "hello_endpoint")
+			defer span.(interface{ End() }).End()
+		}
 		
 		c.JSON(http.StatusOK, gin.H{
 			"message":   "Hello from Go Gin app!",
@@ -108,13 +111,28 @@ func main() {
 		})
 	})
 	
+	r.GET("/health", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{
+			"status":  "healthy",
+			"service": "go-gin-app",
+		})
+	})
+	
 	r.GET("/slow", func(c *gin.Context) {
-		tracer := otel.Tracer("go-gin-app")
-		_, span := tracer.Start(c.Request.Context(), "slow_endpoint")
-		defer span.End()
+		var span interface{}
+		if initTrace {
+			tracer := otel.Tracer("go-gin-app")
+			_, span = tracer.Start(c.Request.Context(), "slow_endpoint")
+			defer span.(interface{ End() }).End()
+		}
 		
 		delay := time.Duration(rand.Intn(2000)+500) * time.Millisecond
-		span.SetAttributes(attribute.Float64("delay_seconds", delay.Seconds()))
+		if initTrace && span != nil {
+			// Set attribute if we have a span
+			if s, ok := span.(interface{ SetAttributes(...attribute.KeyValue) }); ok {
+				s.SetAttributes(attribute.Float64("delay_seconds", delay.Seconds()))
+			}
+		}
 		
 		time.Sleep(delay)
 		
@@ -125,12 +143,19 @@ func main() {
 	})
 	
 	r.GET("/error", func(c *gin.Context) {
-		tracer := otel.Tracer("go-gin-app")
-		_, span := tracer.Start(c.Request.Context(), "error_endpoint")
-		defer span.End()
+		var span interface{}
+		if initTrace {
+			tracer := otel.Tracer("go-gin-app")
+			_, span = tracer.Start(c.Request.Context(), "error_endpoint")
+			defer span.(interface{ End() }).End()
+		}
 		
 		if rand.Float32() < 0.3 {
-			span.SetAttributes(attribute.Bool("error", true))
+			if initTrace && span != nil {
+				if s, ok := span.(interface{ SetAttributes(...attribute.KeyValue) }); ok {
+					s.SetAttributes(attribute.Bool("error", true))
+				}
+			}
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Random server error"})
 			return
 		}
@@ -139,7 +164,15 @@ func main() {
 	})
 	
 	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
+}
+
+func main() {
+	gin.SetMode(gin.ReleaseMode)
+	r := gin.Default()
 	
-	log.Println("Starting Go Gin app on :3003")
-	r.Run(":3003")
+	setupRoutes(r, true)
+	
+	port := ":3003"
+	log.Println("Starting Go Gin app on" + port)
+	r.Run(port)
 }

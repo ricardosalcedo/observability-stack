@@ -7,20 +7,23 @@ const { OTLPMetricExporter } = require('@opentelemetry/exporter-otlp-http');
 const { PeriodicExportingMetricReader } = require('@opentelemetry/sdk-metrics');
 
 // Initialize OpenTelemetry
-const sdk = new NodeSDK({
-  traceExporter: new OTLPTraceExporter({
-    url: process.env.OTEL_EXPORTER_OTLP_ENDPOINT + '/v1/traces',
-  }),
-  metricReader: new PeriodicExportingMetricReader({
-    exporter: new OTLPMetricExporter({
-      url: process.env.OTEL_EXPORTER_OTLP_ENDPOINT + '/v1/metrics',
+let sdk;
+if (process.env.NODE_ENV !== 'test') {
+  sdk = new NodeSDK({
+    traceExporter: new OTLPTraceExporter({
+      url: (process.env.OTEL_EXPORTER_OTLP_ENDPOINT || 'http://localhost:4318') + '/v1/traces',
     }),
-    exportIntervalMillis: 5000,
-  }),
-  instrumentations: [getNodeAutoInstrumentations()],
-});
+    metricReader: new PeriodicExportingMetricReader({
+      exporter: new OTLPMetricExporter({
+        url: (process.env.OTEL_EXPORTER_OTLP_ENDPOINT || 'http://localhost:4318') + '/v1/metrics',
+      }),
+      exportIntervalMillis: 5000,
+    }),
+    instrumentations: [getNodeAutoInstrumentations()],
+  });
 
-sdk.start();
+  sdk.start();
+}
 
 const app = express();
 const port = 3000;
@@ -93,6 +96,11 @@ app.get('/metrics', (req, res) => {
   res.end(register.metrics());
 });
 
-app.listen(port, () => {
-  console.log(`Sample app listening at http://localhost:${port}`);
-});
+let server;
+if (process.env.NODE_ENV !== 'test') {
+  server = app.listen(port, () => {
+    console.log(`Sample app listening at http://localhost:${port}`);
+  });
+}
+
+module.exports = { app, register };
