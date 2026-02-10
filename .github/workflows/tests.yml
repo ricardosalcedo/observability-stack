@@ -55,6 +55,10 @@ jobs:
         with:
           go-version: '1.21'
       
+      - name: Download Go dependencies
+        working-directory: opentelemetry/instrumentation/go
+        run: go mod download
+      
       - name: Run tests
         working-directory: opentelemetry/instrumentation/go
         run: go test -v ./...
