@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, Response
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.trace import TracerProvider
@@ -105,7 +105,7 @@ def create_app(testing=False):
 
     @app.route('/metrics')
     def metrics():
-        return generate_latest()
+        return Response(generate_latest(), mimetype='text/plain; version=0.0.4; charset=utf-8')
 
     return app
 
